@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Rada Watch — Голосування фракцій</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', sans-serif; background: #0f1117; color: #e2e8f0; min-height: 100vh; }
+  header { background: #1a1d2e; border-bottom: 1px solid #2d3748; padding: 16px 24px; display: flex; align-items: center; gap: 12px; }
+  header h1 { font-size: 1.25rem; font-weight: 700; color: #63b3ed; }
+  header span { color: #718096; font-size: 0.875rem; }
+  .container { max-width: 1100px; margin: 0 auto; padding: 24px; }
+  .controls { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 28px; }
+  .control-group { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 200px; }
+  label { font-size: 0.75rem; font-weight: 600; color: #a0aec0; text-transform: uppercase; letter-spacing: 0.05em; }
+  select, input { background: #1a1d2e; border: 1px solid #2d3748; color: #e2e8f0; padding: 10px 14px; border-radius: 8px; font-size: 0.9rem; width: 100%; cursor: pointer; }
+  select:focus, input:focus { outline: none; border-color: #63b3ed; }
+  .card { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 12px; padding: 24px; margin-bottom: 24px; }
+  .bill-title { font-size: 1rem; font-weight: 600; margin-bottom: 6px; color: #e2e8f0; }
+  .bill-meta { font-size: 0.8rem; color: #718096; margin-bottom: 20px; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 0.8rem; color: #a0aec0; }
+  .legend-dot { width: 12px; height: 12px; border-radius: 2px; flex-shrink: 0; }
+  .chart-wrap { position: relative; height: 420px; }
+  .empty { text-align: center; color: #718096; padding: 60px 0; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat { background: #1a1d2e; border: 1px solid #2d3748; border-radius: 8px; padding: 16px; text-align: center; }
+  .stat-num { font-size: 1.75rem; font-weight: 700; }
+  .stat-label { font-size: 0.75rem; color: #718096; margin-top: 4px; }
+  .yes { color: #48bb78; } .no { color: #fc8181; } .abstain { color: #f6e05e; }
+  .not-voting { color: #718096; } .absent { color: #4a5568; }
+  .loading { display: flex; align-items: center; justify-content: center; height: 200px; color: #718096; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .spinner { width: 24px; height: 24px; border: 2px solid #2d3748; border-top-color: #63b3ed; border-radius: 50%; animation: spin 0.8s linear infinite; margin-right: 10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Rada Watch</h1>
+  <span>Голосування фракцій Верховної Ради України</span>
+</header>
+<div class="container">
+  <div class="controls">
+    <div class="control-group">
+      <label>Дата засідання</label>
+      <input type="date" id="datePicker">
+    </div>
+    <div class="control-group" style="flex: 2;">
+      <label>Законопроект / питання порядку денного</label>
+      <select id="billSelect"><option value="">— оберіть дату —</option></select>
+    </div>
+  </div>
+
+  <div id="statsRow" class="stats" style="display:none">
+    <div class="stat"><div class="stat-num yes" id="statYes">—</div><div class="stat-label">За</div></div>
+    <div class="stat"><div class="stat-num no" id="statNo">—</div><div class="stat-label">Проти</div></div>
+    <div class="stat"><div class="stat-num abstain" id="statAbstain">—</div><div class="stat-label">Утримались</div></div>
+    <div class="stat"><div class="stat-num not-voting" id="statNotVoting">—</div><div class="stat-label">Не голосували</div></div>
+    <div class="stat"><div class="stat-num absent" id="statAbsent">—</div><div class="stat-label">Відсутні</div></div>
+  </div>
+
+  <div class="card" id="chartCard">
+    <div class="empty" id="emptyState">Оберіть дату та законопроект</div>
+    <div id="billInfo" style="display:none">
+      <div class="bill-title" id="billTitle"></div>
+      <div class="bill-meta" id="billMeta"></div>
+    </div>
+    <div id="loadingState" class="loading" style="display:none">
+      <div class="spinner"></div> Завантаження...
+    </div>
+    <div class="legend" id="legend" style="display:none">
+      <div class="legend-item"><div class="legend-dot" style="background:#48bb78"></div>За</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#fc8181"></div>Проти</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#f6e05e"></div>Утримались</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#718096"></div>Не голосували</div>
+      <div class="legend-item"><div class="legend-dot" style="background:#2d3748"></div>Відсутні</div>
+    </div>
+    <div class="chart-wrap" id="chartWrap" style="display:none">
+      <canvas id="chart"></canvas>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = '';
+let chartInstance = null;
+
+function shortFaction(name) {
+  if (!name || name === 'Не визначено') return 'Позафракційні';
+  const map = {
+    'СЛУГА НАРОДУ': 'Слуга народу',
+    'БАТЬКІВЩИНА': 'Батьківщина',
+    'ГОЛОС': 'Голос',
+    'ЄВРОПЕЙСЬКА СОЛІДАРНІСТЬ': 'ЄС',
+    'ДОВІРА': 'Довіра',
+    'ЗА МАЙБУТНЄ': 'За майбутнє',
+    'ПЛАТФОРМА ЗА ЖИТТЯ': 'Платформа',
+    'ВІДНОВЛЕННЯ УКРАЇНИ': 'Відновлення',
+  };
+  for (const [k, v] of Object.entries(map)) {
+    if (name.toUpperCase().includes(k)) return v;
+  }
+  return name.replace(/фракції|групи|ПОЛІТИЧНОЇ ПАРТІЇ|Верховної Ради України.*/gi, '').trim().slice(0, 30);
+}
+
+async function loadDates() {
+  try {
+    const res = await fetch(`${API}/api/dates`);
+    const dates = await res.json();
+    if (dates.length > 0) {
+      document.getElementById('datePicker').value = dates[0];
+      loadBills(dates[0]);
+    }
+  } catch(e) { console.error(e); }
+}
+
+async function loadBills(date) {
+  const sel = document.getElementById('billSelect');
+  sel.innerHTML = '<option value="">Завантаження...</option>';
+  try {
+    const res = await fetch(`${API}/api/bills?date=${date}`);
+    const bills = await res.json();
+    sel.innerHTML = '<option value="">— оберіть питання —</option>';
+    bills.forEach(b => {
+      const opt = document.createElement('option');
+      opt.value = b.bill_id;
+      opt.textContent = (b.title || b.bill_id).slice(0, 120);
+      sel.appendChild(opt);
+    });
+  } catch(e) {
+    sel.innerHTML = '<option value="">Помилка завантаження</option>';
+  }
+}
+
+async function loadChart(billId) {
+  document.getElementById('emptyState').style.display = 'none';
+  document.getElementById('billInfo').style.display = 'none';
+  document.getElementById('chartWrap').style.display = 'none';
+  document.getElementById('legend').style.display = 'none';
+  document.getElementById('statsRow').style.display = 'none';
+  document.getElementById('loadingState').style.display = 'flex';
+
+  try {
+    const res = await fetch(`${API}/api/bills/${billId}/faction-votes`);
+    const data = await res.json();
+    document.getElementById('loadingState').style.display = 'none';
+
+    if (!data.factions || data.factions.length === 0) {
+      document.getElementById('emptyState').textContent = 'Дані про голосування відсутні';
+      document.getElementById('emptyState').style.display = 'block';
+      return;
+    }
+
+    document.getElementById('billTitle').textContent = data.title || billId;
+    document.getElementById('billMeta').textContent = `Дата: ${data.date || '—'} · ID: ${billId}`;
+    document.getElementById('billInfo').style.display = 'block';
+
+    // totals
+    const totals = {yes:0, no:0, abstain:0, not_voting:0, absent:0};
+    data.factions.forEach(f => {
+      totals.yes += f.yes; totals.no += f.no;
+      totals.abstain += f.abstain; totals.not_voting += f.not_voting;
+      totals.absent += f.absent;
+    });
+    document.getElementById('statYes').textContent = totals.yes;
+    document.getElementById('statNo').textContent = totals.no;
+    document.getElementById('statAbstain').textContent = totals.abstain;
+    document.getElementById('statNotVoting').textContent = totals.not_voting;
+    document.getElementById('statAbsent').textContent = totals.absent;
+    document.getElementById('statsRow').style.display = 'grid';
+
+    const labels = data.factions.map(f => shortFaction(f.faction));
+    const mkDataset = (label, key, color) => ({
+      label, data: data.factions.map(f => f[key]),
+      backgroundColor: color, borderRadius: 4, borderSkipped: false,
+    });
+
+    if (chartInstance) chartInstance.destroy();
+    const ctx = document.getElementById('chart').getContext('2d');
+    chartInstance = new Chart(ctx, {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          mkDataset('За', 'yes', '#48bb78'),
+          mkDataset('Проти', 'no', '#fc8181'),
+          mkDataset('Утримались', 'abstain', '#f6e05e'),
+          mkDataset('Не голосували', 'not_voting', '#718096'),
+          mkDataset('Відсутні', 'absent', '#2d3748'),
+        ]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: {
+          callbacks: {
+            afterTitle: (items) => {
+              const f = data.factions[items[0].dataIndex];
+              const total = f.yes+f.no+f.abstain+f.not_voting+f.absent;
+              return `Всього: ${total}`;
+            }
+          }
+        }},
+        scales: {
+          x: { stacked: true, grid: { color: '#1a1d2e' }, ticks: { color: '#a0aec0', font: { size: 11 } } },
+          y: { stacked: true, grid: { color: '#2d3748' }, ticks: { color: '#a0aec0' } },
+        }
+      }
+    });
+
+    document.getElementById('chartWrap').style.display = 'block';
+    document.getElementById('legend').style.display = 'flex';
+  } catch(e) {
+    document.getElementById('loadingState').style.display = 'none';
+    document.getElementById('emptyState').textContent = 'Помилка: ' + e.message;
+    document.getElementById('emptyState').style.display = 'block';
+  }
+}
+
+document.getElementById('datePicker').addEventListener('change', e => {
+  loadBills(e.target.value);
+  if (chartInstance) { chartInstance.destroy(); chartInstance = null; }
+  document.getElementById('emptyState').textContent = 'Оберіть законопроект';
+  document.getElementById('emptyState').style.display = 'block';
+  document.getElementById('statsRow').style.display = 'none';
+});
+
+document.getElementById('billSelect').addEventListener('change', e => {
+  if (e.target.value) loadChart(e.target.value);
+});
+
+loadDates();
+</script>
+</body>
+</html>

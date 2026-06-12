@@ -26,3 +26,16 @@ Thumbs.db
 CLAUDE.md
 inso.md
 openspec/
+
+# internal docs
+mds/
+
+# graphify
+graphify-out/
+
+# playwright
+node_modules/
+package.json
+package-lock.json
+scripts/playwright_check.mjs
+scripts/shot_*.png
