@@ -23,3 +23,6 @@ Thumbs.db
 
 # claude internal
 .claude/
+CLAUDE.md
+inso.md
+openspec/
